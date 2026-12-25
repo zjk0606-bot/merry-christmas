@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>动态圣诞树 - Merry Christmas!</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入优雅的艺术字体与无衬线字体 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background-color: #050a18;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .art-font {
+            font-family: 'Great Vibes', cursive;
+        }
+        /* 自定义滑块样式 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.2);
+            height: 4px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #fde047;
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(253, 224, 71, 0.8);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+        /* 毛玻璃面板动画 */
+        .panel-transition {
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease;
+        }
+    </style>
+</head>
+<body class="relative select-none text-white">
+    <!-- 主画布 -->
+    <canvas id="sceneCanvas"></canvas>
+
+    <!-- 优雅的节日祝福语 -->
+    <div class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 text-center z-10 w-full px-4">
+        <h1 class="art-font text-5xl sm:text-6xl md:text-7xl tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-yellow-300 to-amber-500 drop-shadow-[0_0_18px_rgba(253,224,71,0.6)]">
+            Merry Christmas!
+        </h1>
+        <p class="text-xs sm:text-sm text-amber-100/70 tracking-[0.25em] uppercase mt-1 drop-shadow">
+            Wish you warmth, joy & magic
+        </p>
+    </div>
+
+    <!-- 悬浮控制面板切换按钮（移动端或折叠时方便使用） -->
+    <button id="togglePanelBtn" class="fixed top-4 right-4 z-30 p-2.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 text-amber-200 shadow-lg transition active:scale-95" title="打开/收起控制面板">
+        <svg id="panelIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+    </button>
+
+    <!-- 悬浮控制面板 -->
+    <div id="controlPanel" class="panel-transition fixed top-16 right-4 z-20 w-64 sm:w-72 rounded-2xl bg-slate-900/60 backdrop-blur-xl border border-white/15 shadow-2xl p-4 space-y-4">
+        <div class="flex items-center justify-between border-b border-white/10 pb-2">
+            <span class="text-sm font-semibold text-amber-200 tracking-wide">✨ 节日氛围控制台</span>
+        </div>
+
+        <!-- 彩灯配色主题 -->
+        <div class="space-y-2">
+            <label class="text-xs text-slate-300 font-medium block">彩灯配色主题</label>
+            <div class="grid grid-cols-3 gap-2">
+                <button data-theme="classic" class="theme-btn px-2 py-1.5 rounded-xl text-xs font-medium border border-amber-400/80 bg-amber-500/20 text-amber-100 transition hover:bg-amber-500/30">
+                    经典红金
+                </button>
+                <button data-theme="ice" class="theme-btn px-2 py-1.5 rounded-xl text-xs font-medium border border-white/15 bg-white/5 text-slate-200 transition hover:bg-cyan-500/20">
+                    冰雪蓝白
+                </button>
+                <button data-theme="dream" class="theme-btn px-2 py-1.5 rounded-xl text-xs font-medium border border-white/15 bg-white/5 text-slate-200 transition hover:bg-fuchsia-500/20">
+                    梦幻紫粉
+                </button>
+            </div>
+        </div>
+
+        <!-- 雪花控制 -->
+        <div class="space-y-3">
+            <div class="space-y-1">
+                <div class="flex justify-between text-xs text-slate-300">
+                    <span>雪花大小</span>
+                    <span id="snowSizeVal">1.0x</span>
+                </div>
+                <input id="snowSize" type="range" min="0.4" max="2.2" step="0.1" value="1.0" class="w-full">
+            </div>
+            <div class="space-y-1">
+                <div class="flex justify-between text-xs text-slate-300">
+                    <span>飘落速度</span>
+                    <span id="snowSpeedVal">1.0x</span>
+                </div>
+                <input id="snowSpeed" type="range" min="0.2" max="3.0" step="0.1" value="1.0" class="w-full">
+            </div>
+        </div>
+
+        <!-- 动画开关 -->
+        <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="toggleTwinkle" class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-emerald-500/25 border border-emerald-400/50 text-emerald-100 transition hover:bg-emerald-500/35 active:scale-95">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]"></span>
+                闪烁动画: 开
+            </button>
+            <button id="toggleRotate" class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-emerald-500/25 border border-emerald-400/50 text-emerald-100 transition hover:bg-emerald-500/35 active:scale-95">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]"></span>
+                旋转动画: 开
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ===========================
+        // 1. 初始化画布与基础状态
+        // ===========================
+        const canvas = document.getElementById('sceneCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = 0;
+        let height = 0;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        // 交互配置状态
+        const config = {
+            theme: 'classic',
+            snowSize: 1.0,
+            snowSpeed: 1.0,
+            twinkle: true,
+            rotate: true,
+        };
+
+        // 配色主题定义
+        const themes = {
+            classic: {
+                bgTop: '#040814',
+                bgMid: '#0b1630',
+                bgBot: '#131b2e',
+                treeColors: ['#10b981', '#059669', '#34d399', '#fbbf24', '#f59e0b'],
+                ribbonColors: ['#fde047', '#f59e0b', '#fb7185'],
+                ornamentColors: ['#ef4444', '#fbbf24', '#3b82f6', '#22c55e', '#f97316', '#fde047'],
+                starColor: '#fef08a',
+                starGlow: 'rgba(253, 224, 71, 0.9)',
+                groundGlow: 'rgba(251, 191, 36, 0.22)'
+            },
+            ice: {
+                bgTop: '#020617',
+                bgMid: '#0c2142',
+                bgBot: '#163554',
+                treeColors: ['#38bdf8', '#7dd3fc', '#bae6fd', '#e0f2fe', '#0284c7'],
+                ribbonColors: ['#f8fafc', '#7dd3fc', '#38bdf8'],
+                ornamentColors: ['#ffffff', '#38bdf8', '#60a5fa', '#a5f3fc', '#818cf8'],
+                starColor: '#e0f2fe',
+                starGlow: 'rgba(125, 211, 252, 0.95)',
+                groundGlow: 'rgba(56, 189, 248, 0.25)'
+            },
+            dream: {
+                bgTop: '#0d041a',
+                bgMid: '#240b36',
+                bgBot: '#1b1138',
+                treeColors: ['#c084fc', '#a855f7', '#f472b6', '#e879f9', '#818cf8'],
+                ribbonColors: ['#fbcfe8', '#f472b6', '#fde047'],
+                ornamentColors: ['#f472b6', '#c084fc', '#fb7185', '#fde047', '#38bdf8'],
+                starColor: '#fae8ff',
+                starGlow: 'rgba(244, 114, 182, 0.9)',
+                groundGlow: 'rgba(232, 121, 249, 0.25)'
+            }
+        };
+
+        // 场景对象集合
+        let stars = [];
+        let snowflakes = [];
+        let treeParticles = [];
+        let ribbonParticles = [];
+        let ornaments = [];
+        let gifts = [];
+
+        let rotationAngle = 0;
+        let time = 0;
+
+        // 调整画布尺寸并保持清晰度
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            initGifts();
+        }
+
+        // ===========================
+        // 2. 生成背景星空与飘落雪花
+        // ===========================
+        function initStars() {
+            stars = [];
+            const count = 140;
+            for (let i = 0; i < count; i++) {
+                stars.push({
+                    x: Math.random(),
+                    y: Math.random() * 0.78,
+                    radius: Math.random() * 1.4 + 0.3,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: Math.random() * 1.5 + 0.5
+                });
+            }
+        }
+
+        function initSnowflakes() {
+            snowflakes = [];
+            const count = 160;
+            for (let i = 0; i < count; i++) {
+                snowflakes.push({
+                    x: Math.random(),
+                    y: Math.random(),
+                    radius: Math.random() * 2.5 + 0.8,
+                    speedY: Math.random() * 0.0018 + 0.0007,
+                    drift: Math.random() * 0.0008 - 0.0004,
+                    phase: Math.random() * Math.PI * 2,
+                    opacity: Math.random() * 0.6 + 0.3
+                });
+            }
+        }
+
+        // ===========================
+        // 3. 生成 3D 圣诞树粒子、彩带与装饰灯球
+        // ===========================
+        function initTree() {
+            treeParticles = [];
+            ribbonParticles = [];
+            ornaments = [];
+
+            // 主体树身：圆锥体 3D 发光粒子
+            const totalTreeParticles = 1400;
+            for (let i = 0; i < totalTreeParticles; i++) {
+                // yNorm: 0 (树顶) -> 1 (树底)
+                const yNorm = Math.pow(Math.random(), 0.72);
+                const maxRadius = yNorm * 0.42;
+                // 略微向表面集中，形成层次感
+                const rFactor = 0.25 + 0.75 * Math.sqrt(Math.random());
+                const angle = Math.random() * Math.PI * 2;
+                // 模拟松树枝干层叠波形
+                const layerWave = Math.sin(yNorm * Math.PI * 10) * 0.025;
+                const radius = (maxRadius + layerWave) * rFactor;
+
+                treeParticles.push({
+                    yNorm,
+                    radius,
+                    angle,
+                    size: Math.random() * 2.2 + 0.9,
+                    colorIdx: Math.floor(Math.random() * 5),
+                    phase: Math.random() * Math.PI * 2,
+                    twinkleSpeed: Math.random() * 2.5 + 1.0
+                });
+            }
+
+            // 螺旋霓虹彩带（双股螺旋）
+            const ribbonCount = 320;
+            const turns = 5.5;
+            for (let s = 0; s < 2; s++) {
+                const offsetAngle = s * Math.PI;
+                for (let i = 0; i < ribbonCount; i++) {
+                    const yNorm = i / ribbonCount;
+                    const baseAngle = yNorm * Math.PI * 2 * turns + offsetAngle;
+                    const radius = yNorm * 0.44 + 0.015;
+                    ribbonParticles.push({
+                        yNorm,
+                        radius,
+                        angle: baseAngle,
+                        size: Math.random() * 1.8 + 1.6,
+                        colorIdx: s % 3,
+                        phase: yNorm * 12 + s * 2
+                    });
+                }
+            }
+
+            // 呼吸闪烁的装饰灯球
+            const ornamentCount = 58;
+            for (let i = 0; i < ornamentCount; i++) {
+                const yNorm = 0.12 + Math.random() * 0.82;
+                const radius = yNorm * 0.43 + 0.02;
+                const angle = Math.random() * Math.PI * 2;
+                ornaments.push({
+                    yNorm,
+                    radius,
+                    angle,
+                    size: Math.random() * 3.8 + 3.2,
+                    colorIdx: i % 6,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: Math.random() * 2.0 + 1.5
+                });
+            }
+        }
+
+        // 初始化树下礼物盒
+        function initGifts() {
+            gifts = [
+                { offsetX: -0.22, offsetY: 0.03, w: 46, h: 38, color: '#dc2626', ribbon: '#fbbf24' },
+                { offsetX: -0.11, offsetY: 0.055, w: 34, h: 28, color: '#2563eb', ribbon: '#e0f2fe' },
+                { offsetX: 0.15, offsetY: 0.04, w: 50, h: 34, color: '#059669', ribbon: '#fde047' },
+                { offsetX: 0.05, offsetY: 0.065, w: 30, h: 26, color: '#d97706', ribbon: '#fef08a' },
+                { offsetX: 0.27, offsetY: 0.025, w: 32, h: 30, color: '#9333ea', ribbon: '#f472b6' }
+            ];
+        }
+
+        // ===========================
+        // 4. 绘制辅助函数
+        // ===========================
+        // 绘制五角星
+        function drawStar(cx, cy, spikes, outerRadius, innerRadius, color, glowColor, pulse) {
+            let rot = Math.PI / 2 * 3;
+            let step = Math.PI / spikes;
+
+            ctx.save();
+            // 外层柔和光晕
+            const glowGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, outerRadius * 3.8 * pulse);
+            glowGrad.addColorStop(0, glowColor);
+            glowGrad.addColorStop(0.35, glowColor.replace('0.9', '0.35').replace('0.95', '0.35'));
+            glowGrad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = glowGrad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, outerRadius * 3.8 * pulse, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 星体路径
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - outerRadius);
+            for (let i = 0; i < spikes; i++) {
+                ctx.lineTo(cx + Math.cos(rot) * outerRadius, cy + Math.sin(rot) * outerRadius);
+                rot += step;
+                ctx.lineTo(cx + Math.cos(rot) * innerRadius, cy + Math.sin(rot) * innerRadius);
+                rot += step;
+            }
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 22 * pulse;
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // 绘制单个礼物盒
+        function drawGift(x, y, w, h, boxColor, ribbonColor) {
+            ctx.save();
+            // 底部投影
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(x, y + h / 2 + 2, w * 0.62, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 盒身
+            const left = x - w / 2;
+            const top = y - h / 2;
+            ctx.fillStyle = boxColor;
+            ctx.beginPath();
+            ctx.roundRect(left, top, w, h, 4);
+            ctx.fill();
+
+            // 盒盖高光
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+            ctx.beginPath();
+            ctx.roundRect(left - 2, top - 4, w + 4, 10, 3);
+            ctx.fill();
+
+            // 盒盖本体
+            ctx.fillStyle = boxColor;
+            ctx.beginPath();
+            ctx.roundRect(left - 2, top - 4, w + 4, 9, 3);
+            ctx.fill();
+
+            // 十字丝带
+            ctx.fillStyle = ribbonColor;
+            ctx.fillRect(x - 3, top - 4, 6, h + 4);
+            ctx.fillRect(left, y - 3, w, 5);
+
+            // 蝴蝶结
+            ctx.strokeStyle = ribbonColor;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.ellipse(x - 6, top - 7, 6, 4, -0.4, 0, Math.PI * 2);
+            ctx.ellipse(x + 6, top - 7, 6, 4, 0.4, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        // ===========================
+        // 5. 主渲染循环
+        // ===========================
+        function render() {
+            const palette = themes[config.theme];
+            time += 0.016;
+            if (config.rotate) {
+                rotationAngle += 0.0085;
+            }
+
+            // 1) 绘制深邃冬夜星空渐变背景
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+            bgGrad.addColorStop(0, palette.bgTop);
+            bgGrad.addColorStop(0.55, palette.bgMid);
+            bgGrad.addColorStop(1, palette.bgBot);
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // 绘制背景闪烁繁星
+            for (const s of stars) {
+                const twinkle = config.twinkle
+                    ? 0.45 + 0.55 * Math.sin(time * s.speed + s.phase)
+                    : 0.75;
+                ctx.fillStyle = `rgba(255, 255, 255, ${twinkle * 0.85})`;
+                ctx.beginPath();
+                ctx.arc(s.x * width, s.y * height, s.radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 计算圣诞树响应式尺寸与中心位置
+            const treeHeight = Math.min(height * 0.62, width * 0.85, 520);
+            const treeRadiusScale = treeHeight * 0.92;
+            const centerX = width / 2;
+            const topY = height * 0.14;
+            const bottomY = topY + treeHeight;
+
+            // 2) 绘制柔和的地面光晕倒影
+            const groundGrad = ctx.createRadialGradient(
+                centerX, bottomY + 12, 10,
+                centerX, bottomY + 12, treeHeight * 0.58
+            );
+            groundGrad.addColorStop(0, palette.groundGlow);
+            groundGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.04)');
+            groundGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.save();
+            ctx.translate(centerX, bottomY + 12);
+            ctx.scale(1, 0.28);
+            ctx.fillStyle = groundGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, treeHeight * 0.58, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // 树干
+            const trunkW = Math.max(16, treeHeight * 0.055);
+            const trunkH = treeHeight * 0.08;
+            ctx.fillStyle = '#3f2214';
+            ctx.fillRect(centerX - trunkW / 2, bottomY - 8, trunkW, trunkH);
+
+            // 3) 收集并按 Z 轴深度排序所有 3D 元素（实现真实遮挡与透视）
+            const drawList = [];
+            const perspective = 650;
+
+            // 树身粒子
+            for (const p of treeParticles) {
+                const a = p.angle + rotationAngle;
+                const x3d = Math.cos(a) * p.radius * treeRadiusScale;
+                const z3d = Math.sin(a) * p.radius * treeRadiusScale;
+                const y3d = topY + p.yNorm * treeHeight;
+                const scale = perspective / (perspective + z3d);
+
+                const twinkle = config.twinkle
+                    ? 0.5 + 0.5 * Math.sin(time * p.twinkleSpeed + p.phase)
+                    : 0.85;
+
+                drawList.push({
+                    type: 'particle',
+                    z: z3d,
+                    x: centerX + x3d * scale,
+                    y: y3d,
+                    r: p.size * scale * (0.85 + 0.3 * twinkle),
+                    color: palette.treeColors[p.colorIdx % palette.treeColors.length],
+                    alpha: (0.4 + 0.6 * ((z3d + treeRadiusScale * 0.45) / (treeRadiusScale * 0.9))) * (0.55 + 0.45 * twinkle)
+                });
+            }
+
+            // 螺旋霓虹彩带
+            for (const r of ribbonParticles) {
+                const a = r.angle + rotationAngle;
+                const x3d = Math.cos(a) * r.radius * treeRadiusScale;
+                const z3d = Math.sin(a) * r.radius * treeRadiusScale;
+                const y3d = topY + r.yNorm * treeHeight;
+                const scale = perspective / (perspective + z3d);
+
+                const flow = config.twinkle
+                    ? 0.65 + 0.35 * Math.sin(time * 3.5 - r.phase)
+                    : 0.9;
+
+                drawList.push({
+                    type: 'ribbon',
+                    z: z3d,
+                    x: centerX + x3d * scale,
+                    y: y3d,
+                    r: r.size * scale,
+                    color: palette.ribbonColors[r.colorIdx % palette.ribbonColors.length],
+                    alpha: flow * Math.max(0.25, Math.min(1, (z3d + treeRadiusScale * 0.5) / (treeRadiusScale * 0.8)))
+                });
+            }
+
+            // 装饰灯球
+            for (const o of ornaments) {
+                const a = o.angle + rotationAngle;
+                const x3d = Math.cos(a) * o.radius * treeRadiusScale;
+                const z3d = Math.sin(a) * o.radius * treeRadiusScale;
+                const y3d = topY + o.yNorm * treeHeight;
+                const scale = perspective / (perspective + z3d);
+
+                const breath = config.twinkle
+                    ? 0.55 + 0.45 * Math.sin(time * o.speed + o.phase)
+                    : 0.9;
+
+                drawList.push({
+                    type: 'ornament',
+                    z: z3d,
+                    x: centerX + x3d * scale,
+                    y: y3d,
+                    r: o.size * scale,
+                    color: palette.ornamentColors[o.colorIdx % palette.ornamentColors.length],
+                    alpha: 0.4 + 0.6 * breath,
+                    breath
+                });
+            }
+
+            // 从后往前排序绘制
+            drawList.sort((a, b) => a.z - b.z);
+
+            ctx.save();
+            for (const item of drawList) {
+                if (item.type === 'particle') {
+                    ctx.globalAlpha = Math.max(0.1, Math.min(1, item.alpha));
+                    ctx.fillStyle = item.color;
+                    ctx.beginPath();
+                    ctx.arc(item.x, item.y, item.r, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (item.type === 'ribbon') {
+                    ctx.globalAlpha = item.alpha;
+                    ctx.fillStyle = item.color;
+                    ctx.shadowColor = item.color;
+                    ctx.shadowBlur = 10;
+                    ctx.beginPath();
+                    ctx.arc(item.x, item.y, item.r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                } else if (item.type === 'ornament') {
+                    // 外部光晕
+                    ctx.globalAlpha = item.alpha * 0.45;
+                    ctx.fillStyle = item.color;
+                    ctx.beginPath();
+                    ctx.arc(item.x, item.y, item.r * 2.1, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 灯球主体
+                    ctx.globalAlpha = 0.95;
+                    ctx.fillStyle = item.color;
+                    ctx.beginPath();
+                    ctx.arc(item.x, item.y, item.r, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 球面高光点
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                    ctx.beginPath();
+                    ctx.arc(item.x - item.r * 0.3, item.y - item.r * 0.3, item.r * 0.28, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.restore();
+
+            // 4) 绘制树顶闪烁发光的金色五角星
+            const starPulse = config.twinkle ? 0.88 + 0.18 * Math.sin(time * 3.0) : 1.0;
+            const starSize = Math.max(18, treeHeight * 0.052);
+            drawStar(centerX, topY - 4, 5, starSize, starSize * 0.45, palette.starColor, palette.starGlow, starPulse);
+
+            // 5) 绘制树下精美的礼物盒
+            const giftScale = Math.min(1.1, Math.max(0.7, treeHeight / 440));
+            for (const g of gifts) {
+                const gx = centerX + g.offsetX * treeHeight * 1.15;
+                const gy = bottomY + g.offsetY * treeHeight + 12;
+                drawGift(gx, gy, g.w * giftScale, g.h * giftScale, g.color, g.ribbon);
+            }
+
+            // 6) 更新并绘制动态飘落雪花
+            ctx.save();
+            for (const f of snowflakes) {
+                f.y += f.speedY * config.snowSpeed;
+                f.x += f.drift * config.snowSpeed + Math.sin(time * 1.2 + f.phase) * 0.00025;
+
+                if (f.y > 1.05) {
+                    f.y = -0.05;
+                    f.x = Math.random();
+                }
+                if (f.x > 1.05) f.x = -0.05;
+                if (f.x < -0.05) f.x = 1.05;
+
+                ctx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
+                ctx.beginPath();
+                ctx.arc(f.x * width, f.y * height, f.radius * config.snowSize, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            requestAnimationFrame(render);
+        }
+
+        // ===========================
+        // 6. 绑定交互控制面板事件
+        // ===========================
+        const controlPanel = document.getElementById('controlPanel');
+        const togglePanelBtn = document.getElementById('togglePanelBtn');
+        let panelOpen = true;
+
+        togglePanelBtn.addEventListener('click', () => {
+            panelOpen = !panelOpen;
+            if (panelOpen) {
+                controlPanel.classList.remove('opacity-0', 'pointer-events-none', 'translate-x-4');
+            } else {
+                controlPanel.classList.add('opacity-0', 'pointer-events-none', 'translate-x-4');
+            }
+        });
+
+        // 切换配色主题
+        const themeBtns = document.querySelectorAll('.theme-btn');
+        themeBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                config.theme = btn.dataset.theme;
+                themeBtns.forEach(b => {
+                    b.classList.remove('border-amber-400/80', 'bg-amber-500/20', 'text-amber-100');
+                    b.classList.add('border-white/15', 'bg-white/5', 'text-slate-200');
+                });
+                btn.classList.remove('border-white/15', 'bg-white/5', 'text-slate-200');
+                btn.classList.add('border-amber-400/80', 'bg-amber-500/20', 'text-amber-100');
+            });
+        });
+
+        // 雪花大小与速度滑块
+        const snowSizeInput = document.getElementById('snowSize');
+        const snowSizeVal = document.getElementById('snowSizeVal');
+        snowSizeInput.addEventListener('input', (e) => {
+            config.snowSize = parseFloat(e.target.value);
+            snowSizeVal.textContent = `${config.snowSize.toFixed(1)}x`;
+        });
+
+        const snowSpeedInput = document.getElementById('snowSpeed');
+        const snowSpeedVal = document.getElementById('snowSpeedVal');
+        snowSpeedInput.addEventListener('input', (e) => {
+            config.snowSpeed = parseFloat(e.target.value);
+            snowSpeedVal.textContent = `${config.snowSpeed.toFixed(1)}x`;
+        });
+
+        // 闪烁与旋转开关
+        const toggleTwinkleBtn = document.getElementById('toggleTwinkle');
+        toggleTwinkleBtn.addEventListener('click', () => {
+            config.twinkle = !config.twinkle;
+            toggleTwinkleBtn.innerHTML = config.twinkle
+                ? `<span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]"></span>闪烁动画: 开`
+                : `<span class="w-2 h-2 rounded-full bg-slate-400"></span>闪烁动画: 关`;
+            toggleTwinkleBtn.className = config.twinkle
+                ? 'flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-emerald-500/25 border border-emerald-400/50 text-emerald-100 transition hover:bg-emerald-500/35 active:scale-95'
+                : 'flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/5 border border-white/15 text-slate-300 transition hover:bg-white/10 active:scale-95';
+        });
+
+        const toggleRotateBtn = document.getElementById('toggleRotate');
+        toggleRotateBtn.addEventListener('click', () => {
+            config.rotate = !config.rotate;
+            toggleRotateBtn.innerHTML = config.rotate
+                ? `<span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]"></span>旋转动画: 开`
+                : `<span class="w-2 h-2 rounded-full bg-slate-400"></span>旋转动画: 关`;
+            toggleRotateBtn.className = config.rotate
+                ? 'flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-emerald-500/25 border border-emerald-400/50 text-emerald-100 transition hover:bg-emerald-500/35 active:scale-95'
+                : 'flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/5 border border-white/15 text-slate-300 transition hover:bg-white/10 active:scale-95';
+        });
+
+        // 监听窗口大小变化并启动动画
+        window.addEventListener('resize', resize);
+        window.onload = function () {
+            resize();
+            initStars();
+            initSnowflakes();
+            initTree();
+            render();
+        };
+    </script>
+</body>
+</html>
